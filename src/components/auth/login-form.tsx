@@ -1,0 +1,204 @@
+"use client";
+
+import React, { useState } from 'react';
+import { useForm, type SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation'; // Import useRouter
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Eye, EyeOff, User, Loader2, UserPlus, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import artDentLogo from '@/components/img/img_logo.png';
+import { login } from '@/lib/auth-actions';
+import { useToast } from '@/hooks/use-toast';
+import { Separator } from '../ui/separator';
+
+const loginSchema = z.object({
+  documentNumber: z.string().min(1, { message: "El número de documento es obligatorio." }),
+  password: z.string().min(1, { message: "La contraseña es obligatoria." }),
+  rememberMe: z.boolean().optional(),
+});
+
+type LoginFormData = z.infer<typeof loginSchema>;
+
+const LoginForm: React.FC = () => {
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+  const router = useRouter(); // Initialize router
+
+  const form = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      documentNumber: "",
+      password: "",
+      rememberMe: false,
+    },
+  });
+
+  const onSubmit: SubmitHandler<LoginFormData> = async (data) => {
+    setIsLoading(true);
+    try {
+      const result = await login(data);
+      if (result?.success && result.redirectPath) {
+        // On success, redirect the user to the correct dashboard.
+        router.push(result.redirectPath);
+      } else if (result?.error) {
+        // If the server returns an error, display it.
+        toast({
+          variant: "destructive",
+          title: "Error de Autenticación",
+          description: result.error,
+        });
+      } else {
+        // Handle unexpected responses from the server.
+        throw new Error("Respuesta inesperada del servidor.");
+      }
+    } catch (error) {
+      // This will catch network errors or other unexpected issues.
+      console.error("Login submission failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "No se pudo comunicar con el servidor. Por favor, inténtelo más tarde.",
+      });
+    } finally {
+      // Ensure the loading state is always turned off.
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Card className="w-full max-w-md mx-auto shadow-2xl rounded-xl">
+      <CardHeader className="text-center p-6">
+        <div className="flex justify-center items-center mb-4">
+          <Image src={artDentLogo} alt="ArtDent Logo" width={48} height={48} />
+          <h1 className="text-4xl font-headline font-bold text-primary ml-2">ArtDent</h1>
+        </div>
+        <CardTitle className="text-2xl font-semibold">Inicia Sesión</CardTitle>
+        <CardDescription>Accede a tu cuenta de paciente o personal.</CardDescription>
+      </CardHeader>
+      <CardContent className="p-6">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="documentNumber"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel htmlFor="documentNumber">Nro. Documento</FormLabel>
+                  <div className="relative">
+                    <FormControl>
+                      <Input
+                        id="documentNumber"
+                        type="text"
+                        placeholder="Ingrese su número de documento"
+                        {...field}
+                        className="pl-10 py-6"
+                        disabled={isLoading}
+                      />
+                    </FormControl>
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel htmlFor="password">Contraseña</FormLabel>
+                  <div className="relative">
+                    <FormControl>
+                      <Input
+                        id="password"
+                        type={showPassword ? "text" : "password"}
+                        placeholder="Ingrese su contraseña"
+                        {...field}
+                        className="pl-10 pr-10 py-6"
+                        disabled={isLoading}
+                      />
+                    </FormControl>
+                     <span className="absolute left-3 top-1/2 -translate-y-1/2">
+                       {/* Placeholder for key icon if needed, using Eye icon for password visibility only */}
+                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                      disabled={isLoading}
+                    >
+                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="flex items-center justify-between text-sm">
+              <FormField
+                control={form.control}
+                name="rememberMe"
+                render={({ field }) => (
+                  <FormItem className="flex items-center space-x-2">
+                    <FormControl>
+                      <Checkbox
+                        id="rememberMe"
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        disabled={isLoading}
+                      />
+                    </FormControl>
+                    <Label htmlFor="rememberMe" className="font-normal text-muted-foreground">
+                      Recordar
+                    </Label>
+                  </FormItem>
+                )}
+              />
+              <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+                Olvidé mi contraseña
+              </Link>
+            </div>
+            <Button type="submit" className="w-full text-lg py-6" disabled={isLoading}>
+              {isLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Iniciando Sesión...
+                </>
+              ) : (
+                "Iniciar Sesión"
+              )}
+            </Button>
+          </form>
+        </Form>
+      </CardContent>
+       <CardContent className="px-6 pb-6 text-center text-sm">
+        <Separator className="my-6" />
+        <p className="text-muted-foreground mb-4">¿No tienes cuenta?</p>
+        <Button asChild variant="outline" className="w-full text-green-700 border-green-700 hover:bg-green-50 hover:text-green-800">
+            <Link href="/register">
+                <UserPlus className="mr-2 h-4 w-4" />
+                Registrarse como Paciente
+            </Link>
+        </Button>
+        <Button asChild variant="link" className="mt-4 text-primary">
+            <Link href="/">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Volver al sitio web
+            </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default LoginForm;
